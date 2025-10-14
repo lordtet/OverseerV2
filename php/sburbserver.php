@@ -103,6 +103,7 @@ if (empty($_SESSION['username'])) {
             $clientrow = mysqli_fetch_array($clientresult);
             $build = howMuchGrist($clientrow['grists'], "Build_Grist");
             $landgrists = explode("|", $clientrow['grist_type']);
+            //The user MIGHT be pre-medium, so let's set the grist to something absurd to note this for later checks
             if (!empty($landgrists[1])) {
                 $tier1grist = $landgrists[1];
                 $tier1 = howMuchGrist($clientrow['grists'], $tier1grist);
@@ -174,16 +175,14 @@ if (empty($_SESSION['username'])) {
                                     $extras = "CODE=cZCMY4Qf.";
                                 } //This is the code and ID for the pre-punched card.
                             } elseif ($deploytag[1] == "TIER1") {
-                                if ($tier1 >= (int)$deploytag[2]) {
-                                    if ($charrow['inmedium'] == 1) {
-                                        $canafford = true;
-                                    }
+                                if ($tier1 >= (int)$deploytag[2] && $clientrow['inmedium'] == 1) {
+                                    $canafford = true;
                                     $newgrist = modifyGrist($clientrow['grists'], $tier1grist, -(int)$deploytag[2]);
                                 }
                             } else {
                                 $bcost = howMuchGrist($drow['gristcosts'], "Build_Grist");
                                 if ($build >= $bcost) {
-                                    if ($charrow['inmedium'] == 1) {
+                                    if ($clientrow['inmedium'] == 1) {
                                         $canafford = true;
                                     }
                                     $newgrist = modifyGrist($clientrow['grists'], "Build_Grist", ($bcost * -1));
@@ -243,8 +242,13 @@ if (empty($_SESSION['username'])) {
                                         $totalgrists = count($gristname);
                                         $gristed = true;
                                     }
+                                    
+                                    //Being deployable is sort of a special case with regards to tiering. We need to check.
                                     $deploytag = specialArray($irow['effects'], "DEPLOYABLE"); //should always return an array because of the search query above
-                                    if ($deploytag[1] == "FREE") {
+                                    if ($deploytag[0] == "nope") {
+                                        //Not deployable! Pass and skip the following elifs.
+                                    }
+                                    elseif ($deploytag[1] == "FREE") {
                                         $zerobuild = true;
                                     } elseif ($deploytag[1] == "TIER1") {
                                         $zerot1 = true;
@@ -343,7 +347,7 @@ if (empty($_SESSION['username'])) {
                 $deploytag = specialArray($drow['effects'], "DEPLOYABLE"); //should always return an array because of the search query above
                 if ($deploytag[1] == "FREE") {
                     $coststring = "--";
-                } elseif ($deploytag[1] == "TIER1") {
+                } elseif ($deploytag[1] == "TIER1" && $clientrow['inmedium'] == 1) {
                     $coststring = strval($deploytag[2]) . " " . $tier1grist;
                 } else {
                     $coststring = howMuchGrist($drow['gristcosts'], "Build_Grist") . " Build Grist";
